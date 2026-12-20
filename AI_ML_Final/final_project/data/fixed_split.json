@@ -1,0 +1,46 @@
+{
+    "arnold_press": {
+        "train": [
+            "1_arnold_press.npz",
+            "2_arnold_press.npz",
+            "3_arnold_press.npz",
+            "5_arnold_press.npz"
+        ],
+        "val": [
+            "4_arnold_press.npz"
+        ]
+    },
+    "front_raise": {
+        "train": [
+            "1_front_raise.npz",
+            "2_front_raise.npz",
+            "3_front_raise.npz",
+            "5_front_raise.npz"
+        ],
+        "val": [
+            "4_front_raise.npz"
+        ]
+    },
+    "lateral_raise": {
+        "train": [
+            "1_lateral_raise.npz",
+            "2_lateral_raise.npz",
+            "3_lateral_raise.npz",
+            "5_lateral_raise.npz"
+        ],
+        "val": [
+            "4_lateral_raise.npz"
+        ]
+    },
+    "seated_shoulder_press": {
+        "train": [
+            "1_Seated_shoulder_press.npz",
+            "2_Seated_shoulder_press.npz",
+            "3_Seated_shoulder_press.npz",
+            "5_Seated_shoulder_press.npz"
+        ],
+        "val": [
+            "4_Seated_shoulder_press.npz"
+        ]
+    }
+}

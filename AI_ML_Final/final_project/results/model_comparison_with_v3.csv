@@ -1,0 +1,17 @@
+﻿Model,File,Actual,Predicted,Confidence,Sequences,Result
+99_features,arnold_press_test1.npz,arnold_press,lateral_raise,0.9646,16,WRONG
+99_features,front_raise_test1.npz,front_raise,lateral_raise,0.9882,17,WRONG
+99_features,lateral_raise_test1.npz,lateral_raise,lateral_raise,0.9838,18,CORRECT
+99_features,seated_shoulder_press_test1.npz,seated_shoulder_press,lateral_raise,0.9231,17,WRONG
+202_features,arnold_press_test1.npz,arnold_press,seated_shoulder_press,1.0000,16,WRONG
+202_features,front_raise_test1.npz,front_raise,seated_shoulder_press,0.9993,17,WRONG
+202_features,lateral_raise_test1.npz,lateral_raise,seated_shoulder_press,0.9997,18,WRONG
+202_features,seated_shoulder_press_test1.npz,seated_shoulder_press,seated_shoulder_press,1.0000,17,CORRECT
+214_features,arnold_press_test1.npz,arnold_press,seated_shoulder_press,0.9898,16,WRONG
+214_features,front_raise_test1.npz,front_raise,seated_shoulder_press,0.9652,17,WRONG
+214_features,lateral_raise_test1.npz,lateral_raise,seated_shoulder_press,0.9749,18,WRONG
+214_features,seated_shoulder_press_test1.npz,seated_shoulder_press,seated_shoulder_press,0.9946,17,CORRECT
+32_features_v3,arnold_press_test1.npz,arnold_press,arnold_press,0.8240,16,CORRECT
+32_features_v3,front_raise_test1.npz,front_raise,front_raise,1.0000,17,CORRECT
+32_features_v3,lateral_raise_test1.npz,lateral_raise,front_raise,1.0000,18,WRONG
+32_features_v3,seated_shoulder_press_test1.npz,seated_shoulder_press,arnold_press,0.8251,17,WRONG

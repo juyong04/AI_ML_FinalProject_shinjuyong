@@ -1,0 +1,127 @@
+{
+    "feature_size": 32,
+    "sequence_length": 30,
+    "stride": 15,
+    "classes": [
+        "arnold_press",
+        "front_raise",
+        "lateral_raise",
+        "seated_shoulder_press"
+    ],
+    "train_shape": [
+        386,
+        30,
+        32
+    ],
+    "val_shape": [
+        116,
+        30,
+        32
+    ],
+    "video_counts": {
+        "train": {
+            "1_arnold_press.npz": {
+                "class": "arnold_press",
+                "frames": 329,
+                "sequences": 20
+            },
+            "2_arnold_press.npz": {
+                "class": "arnold_press",
+                "frames": 522,
+                "sequences": 33
+            },
+            "3_arnold_press.npz": {
+                "class": "arnold_press",
+                "frames": 414,
+                "sequences": 26
+            },
+            "5_arnold_press.npz": {
+                "class": "arnold_press",
+                "frames": 614,
+                "sequences": 39
+            },
+            "1_front_raise.npz": {
+                "class": "front_raise",
+                "frames": 283,
+                "sequences": 17
+            },
+            "2_front_raise.npz": {
+                "class": "front_raise",
+                "frames": 338,
+                "sequences": 21
+            },
+            "3_front_raise.npz": {
+                "class": "front_raise",
+                "frames": 354,
+                "sequences": 22
+            },
+            "5_front_raise.npz": {
+                "class": "front_raise",
+                "frames": 315,
+                "sequences": 20
+            },
+            "1_lateral_raise.npz": {
+                "class": "lateral_raise",
+                "frames": 318,
+                "sequences": 20
+            },
+            "2_lateral_raise.npz": {
+                "class": "lateral_raise",
+                "frames": 315,
+                "sequences": 20
+            },
+            "3_lateral_raise.npz": {
+                "class": "lateral_raise",
+                "frames": 469,
+                "sequences": 30
+            },
+            "5_lateral_raise.npz": {
+                "class": "lateral_raise",
+                "frames": 285,
+                "sequences": 18
+            },
+            "1_Seated_shoulder_press.npz": {
+                "class": "seated_shoulder_press",
+                "frames": 346,
+                "sequences": 22
+            },
+            "2_Seated_shoulder_press.npz": {
+                "class": "seated_shoulder_press",
+                "frames": 575,
+                "sequences": 37
+            },
+            "3_Seated_shoulder_press.npz": {
+                "class": "seated_shoulder_press",
+                "frames": 352,
+                "sequences": 22
+            },
+            "5_Seated_shoulder_press.npz": {
+                "class": "seated_shoulder_press",
+                "frames": 314,
+                "sequences": 19
+            }
+        },
+        "validation": {
+            "4_arnold_press.npz": {
+                "class": "arnold_press",
+                "frames": 386,
+                "sequences": 24
+            },
+            "4_front_raise.npz": {
+                "class": "front_raise",
+                "frames": 406,
+                "sequences": 26
+            },
+            "4_lateral_raise.npz": {
+                "class": "lateral_raise",
+                "frames": 532,
+                "sequences": 34
+            },
+            "4_Seated_shoulder_press.npz": {
+                "class": "seated_shoulder_press",
+                "frames": 506,
+                "sequences": 32
+            }
+        }
+    }
+}

@@ -1,114 +1,304 @@
-# scripts/download_and_extract.py
-
-import os
-import sys
 import cv2
 import numpy as np
-import pandas as pd
-from pytubefix import YouTube
 import mediapipe as mp
-from tqdm import tqdm
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RAW_VIDEO_DIR = os.path.join(ROOT, "data", "raw_videos")
-RAW_KEYPOINT_DIR = os.path.join(ROOT, "data", "raw_keypoints")
-RAW_TEST_DIR = os.path.join(ROOT, "data", "test_keypoints")
+from pathlib import Path
+import traceback
+import argparse
 
-os.makedirs(RAW_VIDEO_DIR, exist_ok=True)
-os.makedirs(RAW_KEYPOINT_DIR, exist_ok=True)
+
+# =========================================================
+# 1. 경로 설정
+# =========================================================
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# 학습 및 검증용 원본 영상 / 키포인트
+RAW_VIDEO_DIR = ROOT / "data" / "raw_videos"
+RAW_KEYPOINT_DIR = ROOT / "data" / "raw_keypoints"
+
+# 별도 테스트용 원본 영상 / 키포인트
+TEST_VIDEO_DIR = ROOT / "data" / "test_videos1"
+TEST_KEYPOINT_DIR = ROOT / "data" / "test_keypoints1"
+
+
+# =========================================================
+# 2. MediaPipe 설정
+# =========================================================
 
 mp_pose = mp.solutions.pose
-pose_model = mp_pose.Pose(
-    static_image_mode=False,
-    model_complexity=2,
-    smooth_landmarks=True,
-    enable_segmentation=False,
-    min_detection_confidence=0.5,
-    min_tracking_confidence=0.5
-)
 
-def download_youtube(url):
-    yt = YouTube(url)
-    name = yt.title.replace(" ", "_").replace("/", "_")
-    filepath = f"{RAW_VIDEO_DIR}/{name}.mp4"
-    yt.streams.filter(file_extension='mp4').first().download(
-        output_path=RAW_VIDEO_DIR,
-        filename=f"{name}.mp4"
+POSE_CONFIG = {
+    "static_image_mode": False,
+    "model_complexity": 2,
+    "smooth_landmarks": True,
+    "enable_segmentation": False,
+    "min_detection_confidence": 0.5,
+    "min_tracking_confidence": 0.5,
+}
+
+
+# =========================================================
+# 3. 영상 하나에서 World Landmarks 추출
+# =========================================================
+
+def extract_keypoints(video_path, output_path, overwrite=False):
+
+    cap = None
+    pose = None
+
+    rows = []
+    total_frames = 0
+    detected_frames = 0
+
+    try:
+        if output_path.exists() and not overwrite:
+            print(f"[SKIP] Already exists: {output_path}")
+            return "skipped"
+
+        cap = cv2.VideoCapture(str(video_path))
+
+        if not cap.isOpened():
+            raise RuntimeError("영상을 열 수 없습니다.")
+
+        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+
+        print(f"\nProcessing: {video_path.name}")
+        print(f"Total frames: {total_frames}")
+
+        pose = mp_pose.Pose(**POSE_CONFIG)
+
+        frame_idx = 0
+
+        while True:
+            ret, frame = cap.read()
+
+            if not ret:
+                break
+
+            image = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            results = pose.process(image)
+
+            # 과제의 3D Keypoints 입력에 맞춰 World Landmarks 사용
+            if results.pose_world_landmarks:
+                detected_frames += 1
+
+                for landmark_idx, landmark in enumerate(
+                    results.pose_world_landmarks.landmark
+                ):
+                    rows.append([
+                        frame_idx,
+                        landmark_idx,
+                        landmark.x,
+                        landmark.y,
+                        landmark.z,
+                        landmark.visibility
+                    ])
+
+            frame_idx += 1
+
+        if len(rows) == 0:
+            raise RuntimeError(
+                "영상에서 World Landmarks를 한 번도 감지하지 못했습니다."
+            )
+
+        data = np.asarray(rows, dtype=np.float32)
+
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+
+        np.savez_compressed(
+            output_path,
+            data=data
+        )
+
+        print(f"Detected frames: {detected_frames}/{frame_idx}")
+        print(f"Saved keypoints: {output_path}")
+
+        return "success"
+
+    except Exception as e:
+        print(f"\n[ERROR] {video_path.name}: {e}")
+        traceback.print_exc()
+        return "failed"
+
+    finally:
+        if cap is not None:
+            cap.release()
+
+        if pose is not None:
+            try:
+                pose.close()
+            except Exception as e:
+                print(f"[WARNING] MediaPipe 종료 중 오류: {e}")
+
+
+# =========================================================
+# 4. 학습 및 검증용 영상 전체 처리
+# =========================================================
+
+def main_train(overwrite=False):
+
+    print("=" * 60)
+    print("TRAIN / VALIDATION WORLD KEYPOINT EXTRACTION")
+    print("=" * 60)
+
+    if not RAW_VIDEO_DIR.exists():
+        print(f"[ERROR] 영상 폴더가 없습니다: {RAW_VIDEO_DIR}")
+        return
+
+    class_dirs = sorted(
+        folder for folder in RAW_VIDEO_DIR.iterdir()
+        if folder.is_dir()
     )
-    print(f"🎬 Downloaded → {filepath}")
-    return filepath, name
+
+    if not class_dirs:
+        print("[ERROR] 클래스 폴더가 없습니다.")
+        return
+
+    print("\nDetected classes:")
+    for class_dir in class_dirs:
+        print(f" - {class_dir.name}")
+
+    success_count = 0
+    skipped_count = 0
+    failed_count = 0
+
+    for class_dir in class_dirs:
+        class_name = class_dir.name
+        video_paths = sorted(class_dir.glob("*.mp4"))
+
+        print("\n" + "=" * 60)
+        print(f"Class: {class_name}")
+        print(f"Number of videos: {len(video_paths)}")
+        print("=" * 60)
+
+        output_dir = RAW_KEYPOINT_DIR / class_name
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        for video_path in video_paths:
+            output_path = output_dir / f"{video_path.stem}.npz"
+
+            result = extract_keypoints(
+                video_path,
+                output_path,
+                overwrite=overwrite
+            )
+
+            if result == "success":
+                success_count += 1
+            elif result == "skipped":
+                skipped_count += 1
+            else:
+                failed_count += 1
+
+    print("\n" + "=" * 60)
+    print("TRAIN / VALIDATION EXTRACTION SUMMARY")
+    print("=" * 60)
+    print(f"Success : {success_count}")
+    print(f"Skipped : {skipped_count}")
+    print(f"Failed  : {failed_count}")
+    print(f"Output  : {RAW_KEYPOINT_DIR}")
+    print("=" * 60)
 
 
-def extract_3d_keypoints(video_path, dir_path =RAW_KEYPOINT_DIR, name ="Data"):
-    cap = cv2.VideoCapture(video_path)
-    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    pose_rows = []
+# =========================================================
+# 5. 별도 테스트 영상 전체 처리
+# =========================================================
 
-    pbar = tqdm(total=total_frames, desc="Extracting BlazePose 3D",
-                ascii=True,          # unicode 막대 → ASCII 막대로 변경
-                dynamic_ncols=False,  # 윈도우 콘솔 버그 방지,
-                disable=True
-                )
-    frame_idx = 0
+def main_test(overwrite=False):
 
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
+    print("=" * 60)
+    print("TEST WORLD KEYPOINT EXTRACTION")
+    print("=" * 60)
 
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        res = pose_model.process(rgb)
+    if not TEST_VIDEO_DIR.exists():
+        print(f"[ERROR] 테스트 영상 폴더가 없습니다: {TEST_VIDEO_DIR}")
+        return
 
-        if res.pose_world_landmarks:
-            for i, lm in enumerate(res.pose_world_landmarks.landmark):
-                pose_rows.append({
-                    "frame": frame_idx,
-                    "landmark": i,
-                    "x": lm.x,
-                    "y": -lm.y,      # flip for unity-like coords
-                    "z": lm.z,
-                    "visibility": lm.visibility,
-                })
+    # 테스트 파일명과 실제 정답 클래스 연결
+    class_mapping = {
+        "arnold_press_test1": "arnold_press",
+        "front_raise_test1": "front_raise",
+        "lateral_raise_test1": "lateral_raise",
+        "seated_shoulder_press_test1": "seated_shoulder_press"
+    }
 
-        frame_idx += 1
-        pbar.update(1)
-    cap.release()
-    pbar.close()
+    video_paths = sorted(TEST_VIDEO_DIR.glob("*.mp4"))
 
-    df = pd.DataFrame(pose_rows)
+    if not video_paths:
+        print("[ERROR] 테스트 MP4 영상이 없습니다.")
+        return
 
-    # extract local positions from pelvis
+    success_count = 0
+    skipped_count = 0
+    failed_count = 0
+
+    for video_path in video_paths:
+        class_name = class_mapping.get(video_path.stem)
+
+        if class_name is None:
+            print(f"[SKIP] 등록되지 않은 파일명: {video_path.name}")
+            skipped_count += 1
+            continue
+
+        print("\n" + "=" * 60)
+        print(f"Class: {class_name}")
+        print(f"Video: {video_path.name}")
+        print("=" * 60)
+
+        output_dir = TEST_KEYPOINT_DIR / class_name
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        output_path = output_dir / f"{video_path.stem}.npz"
+
+        result = extract_keypoints(
+            video_path,
+            output_path,
+            overwrite=overwrite
+        )
+
+        if result == "success":
+            success_count += 1
+        elif result == "skipped":
+            skipped_count += 1
+        else:
+            failed_count += 1
+
+    print("\n" + "=" * 60)
+    print("TEST EXTRACTION SUMMARY")
+    print("=" * 60)
+    print(f"Success : {success_count}")
+    print(f"Skipped : {skipped_count}")
+    print(f"Failed  : {failed_count}")
+    print(f"Output  : {TEST_KEYPOINT_DIR}")
+    print("=" * 60)
 
 
-    out_path = f"{dir_path}/{name}.npz"
-    np.savez(out_path, data=df.to_numpy())
-    print(f"📌 Saved 3D keypoints → {out_path}")
-
-def main():
-    # url_list=["https://youtube.com/shorts/fNvA0dU5fZM?si=FFBbj_IprAQ4S_fs",
-    # "https://youtube.com/shorts/rCECyHdKGnA?si=CQ_qbTmh2p0k3oJ3",
-    # "https://youtube.com/shorts/GX6Tl9KtQgE?si=hNApdx7ZNOY_U0su",
-    # 'https://youtube.com/shorts/Xuzazm0VAik?si=2ugZmNk6XtKHCkxe',
-    # "https://youtube.com/shorts/Z5IKezdRTKU?si=n7hRZHvkP2Z809hy",
-    # "https://youtube.com/shorts/-XgnHvuScP8?si=yxnOz7JfpsjHnv7q"]
-    # url_list = ["https://youtube.com/shorts/vl8sBA0oIYU?si=4qZn3gt-5u2hs2YY",
-    #             "https://youtube.com/shorts/xXNFSn_GU7Y?si=xh9T-XFXJxbsSA5I",
-    #             "https://youtube.com/shorts/cakv_6_PTBA?si=gqxtP8QKsfpJGsoY",
-    #             "https://youtube.com/shorts/N62KmR7zN0A?si=vstkCnOmTsC60D1x",
-    #             "https://youtube.com/shorts/3tvVRaFbKKE?si=afZR4ymGQJWGhvRQ"
-    #             ]
-    #url_list=["https://youtube.com/shorts/ogufY7Ak7dU?si=QnjmZOwAR0nAhRn-"] #아일릿# 
-    # url_list=["https://youtube.com/shorts/-5LhNSMBrEs?si=2QPPzJ2rRr5jDduz", #스쿼트#
-    #           "https://youtube.com/shorts/bT2iY8IjEU0?si=oeAC9nITvjEihN4N", #팔벌려뛰기# 
-    #           "https://youtube.com/shorts/pILmKQe5V94?si=NxizuiMq1_wAk0oW"] #싱글암덤벨#
-    # url_list=["https://youtube.com/shorts/636IhyuvN-4?si=mbA9cwv1UcDXlG-_",#팔벌려뛰기#
-    #           "https://youtube.com/shorts/4Ntle88WdKU?si=CaS2ZVKJzPsHAEHr", #스쿼트#
-    #           "https://youtube.com/shorts/p8eMhRdeX4g?si=Rn84gSdaR0aLualY",] #싱글암덤벨#
-    url_list=["https://youtube.com/shorts/ogufY7Ak7dU?si=QnjmZOwAR0nAhRn-"]
-    for url in url_list:
-        video_path, name = download_youtube(url)
-        extract_3d_keypoints(video_path, RAW_KEYPOINT_DIR, name)
-        # Optional : Diverse Types of Data
+# =========================================================
+# 6. 실행 옵션
+# =========================================================
 
 if __name__ == "__main__":
-    main()
+
+    parser = argparse.ArgumentParser(
+        description="Extract MediaPipe Pose World Landmarks"
+    )
+
+    parser.add_argument(
+        "--test",
+        action="store_true",
+        help="Extract separate test videos"
+    )
+
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Overwrite existing NPZ files with newly extracted World Landmarks"
+    )
+
+    args = parser.parse_args()
+
+    if args.test:
+        main_test(overwrite=args.overwrite)
+    else:
+        main_train(overwrite=args.overwrite)
